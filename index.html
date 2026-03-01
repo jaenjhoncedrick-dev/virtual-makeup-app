@@ -2,47 +2,47 @@
 <html>
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Virtual Makeup Tester</title>
+<title>Virtual Makeup Tester Pro</title>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils"></script>
 
 <style>
-body {
+body{
   margin:0;
   background:#111;
   color:white;
   font-family:Arial;
   text-align:center;
 }
-#container {
+#container{
   position:relative;
   display:inline-block;
 }
-video, canvas {
+video, canvas{
   width:100vw;
   max-width:480px;
-  border-radius:12px;
+  border-radius:15px;
 }
-canvas {
+canvas{
   position:absolute;
   left:0;
   top:0;
 }
-.controls {
-  padding:15px;
+.controls{
+  margin-top:10px;
 }
-button, select, input {
-  padding:8px;
+select,input{
+  padding:5px;
   margin:5px;
-  border-radius:6px;
+  border-radius:5px;
   border:none;
 }
 </style>
 </head>
 <body>
 
-<h2>Virtual Makeup Tester</h2>
+<h2>💄 Virtual Makeup Tester PRO</h2>
 
 <div id="container">
   <video id="video" autoplay playsinline></video>
@@ -50,34 +50,16 @@ button, select, input {
 </div>
 
 <div class="controls">
-  <select id="brand">
-    <option>MAC Cosmetics</option>
-    <option>Fenty Beauty</option>
-    <option>Maybelline</option>
-    <option>L'Oréal</option>
-    <option>NARS Cosmetics</option>
-    <option>Charlotte Tilbury</option>
-    <option>Rare Beauty</option>
-  </select>
-
-  <select id="category">
-    <option value="lip">Lipstick</option>
+  <select id="productType">
+    <option value="lipstick">Lipstick</option>
     <option value="blush">Blush</option>
-    <option value="eyes">Eyeshadow</option>
+    <option value="eyeshadow">Eyeshadow</option>
   </select>
 
-  <select id="shade">
-    <option value="#b22222">Classic Red</option>
-    <option value="#ff69b4">Soft Pink</option>
-    <option value="#c08081">Nude Rose</option>
-    <option value="#8b4513">Warm Brown</option>
-  </select>
+  <select id="shadeSelect"></select>
 
-  <br>
-  Opacity:
-  <input type="range" id="opacity" min="0" max="1" step="0.05" value="0.6">
-  <br>
-  <button onclick="toggleMakeup()">Toggle Makeup</button>
+  <label>Opacity</label>
+  <input type="range" id="opacity" min="0.3" max="0.9" step="0.05" value="0.6">
 </div>
 
 <script>
@@ -85,92 +67,149 @@ const video = document.getElementById("video");
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 
-let makeupOn = true;
+let currentOpacity = 0.6;
+let selectedColor = "rgba(200,0,0,0.6)";
 
-function toggleMakeup(){
-  makeupOn = !makeupOn;
-}
-
-async function initCamera(){
-  try{
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-    video.srcObject = stream;
-  }catch(e){
-    alert("Camera access denied or unavailable.");
-  }
-}
-
-initCamera();
-
-video.addEventListener("loadeddata", () => {
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
+document.getElementById("opacity").addEventListener("input",(e)=>{
+  currentOpacity=parseFloat(e.target.value);
 });
 
-const faceMesh = new FaceMesh({
-  locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+const shades = {
+  lipstick:[
+    "rgba(180,0,0,0.6)",
+    "rgba(150,0,40,0.6)",
+    "rgba(255,90,120,0.6)",
+    "rgba(200,60,80,0.6)",
+    "rgba(120,30,60,0.6)",
+    "rgba(255,110,80,0.6)",
+    "rgba(170,90,70,0.6)",
+    "rgba(255,0,120,0.6)"
+  ],
+  blush:[
+    "rgba(255,120,100,0.4)",
+    "rgba(255,140,160,0.4)",
+    "rgba(200,80,90,0.4)",
+    "rgba(255,100,130,0.4)",
+    "rgba(255,170,150,0.4)"
+  ],
+  eyeshadow:[
+    "rgba(150,90,50,0.5)",
+    "rgba(200,150,80,0.5)",
+    "rgba(120,40,100,0.5)",
+    "rgba(0,120,80,0.5)",
+    "rgba(90,90,150,0.5)",
+    "rgba(255,150,0,0.5)"
+  ]
+};
+
+const shadeSelect=document.getElementById("shadeSelect");
+const productType=document.getElementById("productType");
+
+function loadShades(){
+  shadeSelect.innerHTML="";
+  shades[productType.value].forEach(color=>{
+    let opt=document.createElement("option");
+    opt.value=color;
+    opt.text=color;
+    shadeSelect.appendChild(opt);
+  });
+}
+loadShades();
+
+productType.addEventListener("change",loadShades);
+shadeSelect.addEventListener("change",(e)=>{
+  selectedColor=e.target.value;
+});
+
+navigator.mediaDevices.getUserMedia({video:true}).then(stream=>{
+  video.srcObject=stream;
+});
+
+const faceMesh=new FaceMesh({
+  locateFile:(file)=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
 });
 
 faceMesh.setOptions({
-  maxNumFaces: 1,
-  refineLandmarks: true,
-  minDetectionConfidence: 0.7,
-  minTrackingConfidence: 0.7
+  maxNumFaces:1,
+  refineLandmarks:true,
+  minDetectionConfidence:0.5,
+  minTrackingConfidence:0.5
 });
 
-faceMesh.onResults(results => {
+faceMesh.onResults(results=>{
+  canvas.width=video.videoWidth;
+  canvas.height=video.videoHeight;
   ctx.clearRect(0,0,canvas.width,canvas.height);
-  if (!results.multiFaceLandmarks || !makeupOn) return;
 
-  const landmarks = results.multiFaceLandmarks[0];
-  const color = document.getElementById("shade").value;
-  const opacity = document.getElementById("opacity").value;
-  const category = document.getElementById("category").value;
-
-  ctx.globalAlpha = opacity;
-  ctx.fillStyle = color;
-
-  function drawRegion(indices, blur=15){
-    ctx.beginPath();
-    indices.forEach((i, index)=>{
-      const x = landmarks[i].x * canvas.width;
-      const y = landmarks[i].y * canvas.height;
-      if(index===0) ctx.moveTo(x,y);
-      else ctx.lineTo(x,y);
+  if(results.multiFaceLandmarks){
+    results.multiFaceLandmarks.forEach(landmarks=>{
+      applyMakeup(landmarks);
     });
-    ctx.closePath();
-    ctx.filter = `blur(${blur}px)`;
-    ctx.fill();
-    ctx.filter = "none";
   }
-
-  if(category==="lip"){
-    drawRegion([61,146,91,181,84,17,314,405,321,375,291], 10);
-  }
-
-  if(category==="eyes"){
-    drawRegion([33,7,163,144,145,153,154,155,133], 12);
-    drawRegion([362,382,381,380,374,373,390,249,263], 12);
-  }
-
-  if(category==="blush"){
-    drawRegion([50,205,187,147], 20);
-    drawRegion([280,425,411,376], 20);
-  }
-
-  ctx.globalAlpha = 1;
 });
 
-const camera = new Camera(video, {
-  onFrame: async () => {
-    await faceMesh.send({ image: video });
+const camera=new Camera(video,{
+  onFrame:async()=>{
+    await faceMesh.send({image:video});
   },
-  width: 480,
-  height: 640
+  width:480,
+  height:480
 });
-
 camera.start();
-</script>
 
+function applyMakeup(landmarks){
+
+  ctx.globalCompositeOperation="source-over";
+  ctx.globalAlpha=currentOpacity;
+
+  if(productType.value==="lipstick"){
+    drawSoftArea([61,146,91,181,84,17,314,405,321,375],landmarks);
+  }
+
+  if(productType.value==="blush"){
+    drawCircleBlend(234,landmarks);
+    drawCircleBlend(454,landmarks);
+  }
+
+  if(productType.value==="eyeshadow"){
+    drawSoftArea([33,160,158,133],landmarks);
+    drawSoftArea([263,387,385,362],landmarks);
+  }
+
+  ctx.globalAlpha=1;
+}
+
+function drawSoftArea(points,landmarks){
+  ctx.beginPath();
+  points.forEach((p,i)=>{
+    let x=landmarks[p].x*canvas.width;
+    let y=landmarks[p].y*canvas.height;
+    if(i===0) ctx.moveTo(x,y);
+    else ctx.lineTo(x,y);
+  });
+  ctx.closePath();
+
+  ctx.fillStyle=selectedColor.replace(/[\d\.]+\)$/g,currentOpacity+")");
+  ctx.shadowBlur=25;
+  ctx.shadowColor=selectedColor;
+  ctx.fill();
+  ctx.shadowBlur=0;
+}
+
+function drawCircleBlend(point,landmarks){
+  let x=landmarks[point].x*canvas.width;
+  let y=landmarks[point].y*canvas.height;
+
+  let gradient=ctx.createRadialGradient(x,y,10,x,y,60);
+  gradient.addColorStop(0,selectedColor.replace(/[\d\.]+\)$/g,currentOpacity+")"));
+  gradient.addColorStop(1,"transparent");
+
+  ctx.fillStyle=gradient;
+  ctx.beginPath();
+  ctx.arc(x,y,60,0,2*Math.PI);
+  ctx.fill();
+}
+
+</script>
 </body>
 </html>
