@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Virtual Makeup Tester</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<style>
+body {
+  margin:0;
+  background:#111;
+  color:white;
+  font-family:Arial;
+  text-align:center;
+}
+#container {
+  position:relative;
+  display:inline-block;
+}
+video, canvas {
+  width:100vw;
+  max-width:480px;
+  border-radius:12px;
+}
+canvas {
+  position:absolute;
+  left:0;
+  top:0;
+}
+.controls {
+  padding:15px;
+}
+button, select, input {
+  padding:8px;
+  margin:5px;
+  border-radius:6px;
+  border:none;
+}
+</style>
+</head>
+<body>
+
+<h2>Virtual Makeup Tester</h2>
+
+<div id="container">
+  <video id="video" autoplay playsinline></video>
+  <canvas id="canvas"></canvas>
+</div>
+
+<div class="controls">
+  <select id="brand">
+    <option>MAC Cosmetics</option>
+    <option>Fenty Beauty</option>
+    <option>Maybelline</option>
+    <option>L'Oréal</option>
+    <option>NARS Cosmetics</option>
+    <option>Charlotte Tilbury</option>
+    <option>Rare Beauty</option>
+  </select>
+
+  <select id="category">
+    <option value="lip">Lipstick</option>
+    <option value="blush">Blush</option>
+    <option value="eyes">Eyeshadow</option>
+  </select>
+
+  <select id="shade">
+    <option value="#b22222">Classic Red</option>
+    <option value="#ff69b4">Soft Pink</option>
+    <option value="#c08081">Nude Rose</option>
+    <option value="#8b4513">Warm Brown</option>
+  </select>
+
+  <br>
+  Opacity:
+  <input type="range" id="opacity" min="0" max="1" step="0.05" value="0.6">
+  <br>
+  <button onclick="toggleMakeup()">Toggle Makeup</button>
+</div>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let makeupOn = true;
+
+function toggleMakeup(){
+  makeupOn = !makeupOn;
+}
+
+async function initCamera(){
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    video.srcObject = stream;
+  }catch(e){
+    alert("Camera access denied or unavailable.");
+  }
+}
+
+initCamera();
+
+video.addEventListener("loadeddata", () => {
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+});
+
+const faceMesh = new FaceMesh({
+  locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+});
+
+faceMesh.setOptions({
+  maxNumFaces: 1,
+  refineLandmarks: true,
+  minDetectionConfidence: 0.7,
+  minTrackingConfidence: 0.7
+});
+
+faceMesh.onResults(results => {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if (!results.multiFaceLandmarks || !makeupOn) return;
+
+  const landmarks = results.multiFaceLandmarks[0];
+  const color = document.getElementById("shade").value;
+  const opacity = document.getElementById("opacity").value;
+  const category = document.getElementById("category").value;
+
+  ctx.globalAlpha = opacity;
+  ctx.fillStyle = color;
+
+  function drawRegion(indices, blur=15){
+    ctx.beginPath();
+    indices.forEach((i, index)=>{
+      const x = landmarks[i].x * canvas.width;
+      const y = landmarks[i].y * canvas.height;
+      if(index===0) ctx.moveTo(x,y);
+      else ctx.lineTo(x,y);
+    });
+    ctx.closePath();
+    ctx.filter = `blur(${blur}px)`;
+    ctx.fill();
+    ctx.filter = "none";
+  }
+
+  if(category==="lip"){
+    drawRegion([61,146,91,181,84,17,314,405,321,375,291], 10);
+  }
+
+  if(category==="eyes"){
+    drawRegion([33,7,163,144,145,153,154,155,133], 12);
+    drawRegion([362,382,381,380,374,373,390,249,263], 12);
+  }
+
+  if(category==="blush"){
+    drawRegion([50,205,187,147], 20);
+    drawRegion([280,425,411,376], 20);
+  }
+
+  ctx.globalAlpha = 1;
+});
+
+const camera = new Camera(video, {
+  onFrame: async () => {
+    await faceMesh.send({ image: video });
+  },
+  width: 480,
+  height: 640
+});
+
+camera.start();
+</script>
+
+</body>
+</html>
